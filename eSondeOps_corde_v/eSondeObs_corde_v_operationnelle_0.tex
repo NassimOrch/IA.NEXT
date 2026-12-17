@@ -1,0 +1,653 @@
+\documentclass[11pt,a4paper,openany]{book}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.25cm,headheight=16pt]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm}
+\usepackage{booktabs,longtable,tabularx,array,multirow}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,shapes.geometric}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}\setlength{\emergencystretch}{2em}
+\setlist{itemsep=2pt,topsep=4pt,leftmargin=1.8em}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!55!black,pdftitle={eSondeObs-Corde 0 -- Architecture opérationnelle},pdfauthor={Spécification de recherche SondeOps}}
+\pagestyle{fancy}\fancyhf{}\fancyhead[LE,RO]{\thepage}\fancyhead[RE]{\nouppercase{\leftmark}}\fancyhead[LO]{\nouppercase{\rightmark}}
+\newtheorem{definition}{Définition}[chapter]
+\newtheorem{contract}[definition]{Contrat PCM}
+\newtheorem{invariant}[definition]{Invariant}
+\newtheorem{assumption}[definition]{Hypothèse}
+\newtheorem{proposition}[definition]{Proposition}
+\theoremstyle{remark}\newtheorem{remark}[definition]{Remarque}\newtheorem{warning}[definition]{Avertissement}
+\DeclareMathOperator{\rank}{rank}\DeclareMathOperator{\range}{range}\DeclareMathOperator{\Ker}{Ker}\DeclareMathOperator{\softmax}{softmax}\DeclareMathOperator{\dist}{dist}\DeclareMathOperator{\argmin}{argmin}\DeclareMathOperator{\supp}{supp}\DeclareMathOperator{\normop}{norm}
+\newcommand{\R}{\mathbb R}\newcommand{\N}{\mathbb N}\newcommand{\E}{\mathbb E}
+\newcommand{\X}{\mathcal X}\newcommand{\T}{\mathcal T}\newcommand{\Lcal}{\mathcal L}\newcommand{\F}{\mathcal F}\newcommand{\M}{\mathcal M}\newcommand{\B}{\mathcal B}\newcommand{\D}{\mathcal D}\newcommand{\I}{\mathsf I}\newcommand{\DDD}{\mathsf{DDD}}\newcommand{\PCH}{\mathsf{PCH}}\newcommand{\PCM}{\mathsf{PCM}}
+\newcommand{\silu}{\operatorname{SiLU}}\newcommand{\norm}[1]{\left\lVert #1\right\rVert}\newcommand{\ip}[2]{\left\langle#1,#2\right\rangle}
+\newcommand{\eps}{\varepsilon}\newcommand{\transpose}{^{\mathsf T}}\newcommand{\MAC}{\operatorname{MAC}}\newcommand{\Cost}{\operatorname{Cost}}\newcommand{\Cert}{\operatorname{Cert}}\newcommand{\TopK}{\operatorname{TopK}}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,columns=fullflexible,frame=single,showstringspaces=false,keywordstyle=\color{blue!55!black},commentstyle=\color{green!40!black},stringstyle=\color{red!45!black}}
+
+\begin{document}
+\begin{titlepage}
+\centering
+{\Large Recherche eSonde / SondeOps}\par\vspace{1.3cm}
+{\Huge\bfseries eSondeObs-Corde}\par\vspace{0.35cm}
+{\LARGE Spécification opérationnelle}\par\vspace{0.8cm}
+{\large DDD-HME : découverte, apprentissage, routage et raffinement des cordes neuronales}\par
+\vfill
+\begin{tabular}{rl}
+Version : & 0.1 -- architecture de référence expérimentale\\
+Date : & 17 décembre 2026\\
+Modèle pilote : & SmolLM2-135M-Instruct\\
+Cible initiale : & une couche MLP SwiGLU, puis extension aux 30 couches\\
+Statut : & plan d'implémentation testable ; accélération non démontrée\\
+\end{tabular}
+\vfill
+\textit{Ce document décrit un système calculable, ses interfaces, les algorithmes et les portes de validation. Il ne déclare pas une performance qui n'a pas été mesurée.}
+\end{titlepage}
+
+\frontmatter
+\chapter*{Résumé d'exécution}
+\addcontentsline{toc}{chapter}{Résumé d'exécution}
+La cible est un moteur MLP hybride dans lequel les unités de calcul sont des \emph{cordes neuronales} organisées en arbre de résolution. Une corde est un motif latent collectif et contextuel. Les cordes peuvent partager les mêmes coordonnées neuronales, mais leurs coefficients doivent être calculés dans un système conjoint identifiable afin d'éviter le double comptage. Un expert racine donne une approximation grossière ; les experts enfants ajoutent des détails seulement lorsque le routeur et le budget d'erreur le demandent.
+
+La spécification distingue trois chemins : (1) \textbf{voie prédictive}, très économique en théorie, où de petits experts prédisent les coefficients de corde depuis l'entrée du MLP ; elle est approximative tant qu'un vérificateur ne fournit pas une borne valide ; (2) \textbf{voie sélective exacte}, où les branches ouvertes calculent exactement une partie des neurones et les branches fermées sont couvertes par des bornes analytiques ; elle est certifiable mais peut avoir des bornes trop lâches ; (3) \textbf{voie dense de secours}, référence obligatoire lorsque la certification échoue ou que le coût estimé de raffinement dépasse le coût dense.
+
+Le pilotage commence sur une seule couche et un jeu de prompts strictement séparé. Le succès n'est reconnu que si l'ensemble des coûts (expert, routeur, reconstruction, vérificateur, mémoire et calcul MLP restant) est inférieur au dense, avec une fidélité locale et finale conforme. Les gains de MAC, de latence, d'énergie et de mémoire sont rapportés séparément.
+
+\tableofcontents
+\mainmatter
+
+% =====================================================================
+\part{Architecture générale}
+% =====================================================================
+\chapter{Objectifs, périmètre et critères de non-triche}
+\section{Objectif d'ingénierie}
+L'objectif opérationnel est de remplacer, sur certaines couches MLP d'un Transformer, le calcul systématique de toutes les projections gate/up/down par une approximation collective progressive, sans dégrader la sortie au-delà d'un contrat explicite et avec un coût total inférieur au MLP dense.
+
+\section{Contraintes héritées des expériences précédentes}
+Les décisions opérationnelles doivent respecter les constats de Research 2.0 et 3.0 :
+\begin{itemize}
+\item sur SmolLM2, les bornes classiques de clusters étaient trop permissives et la recherche initiale retombait sur le dense ;
+\item la vue query-hidden multi-vues a donné une certification top-40 sur l'échantillon rapporté, mais avec une latence supérieure au dense ; les vues locales et PCH seeds n'ont pas démontré une complémentarité robuste ;
+\item le prédicteur contextuel individuel a réduit les MAC estimés sur certaines configurations, mais a changé les logits finaux et n'a pas conservé le top-40 ;
+\item les ablations oracle utilisent les activations complètes et ne sont pas des accélérations déployables.
+\end{itemize}
+La nouvelle architecture doit donc mesurer la contribution collective et ne jamais utiliser un résultat oracle, un repli dense ou un petit sous-échantillon comme preuve d'économie.
+
+\section{Non-objectifs}
+La version 0 ne cherche pas à :
+\begin{itemize}
+\item remplacer l'ensemble du Transformer par un nouveau LLM ;
+\item attribuer une signification sémantique aux cordes à partir de la seule coactivation ;
+\item prétendre que PCH ou DDD garantit automatiquement la précision ;
+\item supprimer le calcul exact de secours ;
+\item comptabiliser l'ablation oracle comme un gain d'inférence ;
+\item confondre MAC économisés, latence, débit, mémoire et énergie.
+\end{itemize}
+
+\section{Règles non négociables}
+\begin{enumerate}
+\item Le prédicteur des cordes reçoit l'entrée $x$ et des descripteurs calculables à bas coût ; il ne reçoit pas les activations complètes $a(x)$ dans le chemin déployé.
+\item Les sorties des experts sont des contributions ou des coefficients typés ; les contributions parent/enfant ne sont jamais additionnées sans identité de décomposition définie.
+\item PCH ordonne les calculs mais ne prouve pas qu'une corde omise est négligeable.
+\item Toute suppression requiert une borne déterministe ou un statut statistique explicitement marqué ; une métrique de validation n'est jamais renommée certificat.
+\item Un repli dense est compté comme repli ; la sortie correcte après ce repli ne compte pas comme accélération.
+\item Les coûts de routage, de dictionnaire, de reconstruction et de certification sont inclus.
+\end{enumerate}
+
+\chapter{Vue d'ensemble des composants}
+\section{Pipeline}
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm and 0.8cm,box/.style={draw,rounded corners,align=center,minimum width=3.2cm,minimum height=0.85cm},small/.style={draw,rounded corners,align=center,minimum width=2.65cm,minimum height=0.75cm},arr/.style={-{Latex[length=2mm]},thick},scale=0.78,transform shape]
+\node[box] (x) {Entrée MLP $x$\\état caché courant};
+\node[box,right=of x] (ddd) {DDD\\sondes et empreinte compacte};
+\node[box,right=of ddd] (pch) {PCH\\priorité des branches};
+\node[small,below left=1.15cm and -0.2cm of pch] (root) {Expert racine\\corde grossière};
+\node[small,below=of root] (bounds) {PCM / vérificateur\\bornes et budget};
+\node[small,right=of bounds] (refine) {Experts enfants\\détails sélectionnés};
+\node[small,right=of refine] (recon) {Reconstruction\\somme des détails};
+\node[small,below=of bounds] (fallback) {Repli MLP dense\\si non certifié};
+\node[box,below=1.3cm of refine] (y) {Sortie MLP\\+ statut + trace};
+\draw[arr] (x)--(ddd);\draw[arr](ddd)--(pch);\draw[arr](pch)--(root);\draw[arr](root)--(bounds);\draw[arr](bounds)--(refine);\draw[arr](refine)--(recon);\draw[arr](recon)--(y);\draw[arr](bounds)--(fallback);\draw[arr](fallback.east)-|(y.west);\draw[arr](root.east)-|(recon.north);
+\end{tikzpicture}
+\end{center}
+
+\section{Rôles distincts}
+\begin{longtable}{p{0.17\textwidth}p{0.34\textwidth}p{0.39\textwidth}}
+\toprule
+Composant & Responsabilité & Interdit / limite\\\midrule
+DDD & Construire les signatures, fibres et niveaux de résolution des motifs observés. & Une empreinte n'est ni sens, ni causalité, ni borne d'erreur.\\
+Dictionnaire & Définir les coordonnées de cordes et leurs signatures de sortie. & Ne doit pas être confondu avec le routeur ou avec l'expert.\\
+Experts & Prédire les intensités/corrections d'un sous-espace de cordes depuis $x$. & Ne doivent pas recalculer toutes les activations au préalable.\\
+PCH & Ordonner experts et branches en utilisant les valeurs réduites contextuelles. & N'autorise pas à éliminer une branche sans borne.\\
+Vérificateur & Produire les bornes d'erreur et vérifier les contrats. & Un score empirique n'est pas une preuve déterministe.\\
+PCM & Composer les composants typés, faire respecter budgets, effets et traces. & N'augmente pas le niveau de garantie des composants.\\
+Secours dense & Fournir la sortie de référence quand la voie corde est trop risquée ou coûteuse. & Son exécution doit être comptabilisée comme telle.\\
+\bottomrule
+\end{longtable}
+
+\chapter{Contrat d'entrée et profil du modèle}
+\section{Forme d'une couche}
+Pour chaque couche $\ell$, l'adaptateur extrait les tenseurs $W_g^\ell,W_u^\ell,D^\ell$ et la fonction d'activation utilisée réellement par le checkpoint. La forme de référence SwiGLU est :
+\[
+g=W_gx+b_g,\quad u=W_ux+b_u,\quad a=\silu(g)\odot u,\quad y=Da+b_d.
+\]
+Les noms de poids doivent être vérifiés depuis la configuration et le code de chargement, et non supposés. Si le MLP utilise une autre non-linéarité, la formule et ses bornes sont adaptées.
+
+\section{Profil du checkpoint pilote}
+Les expériences antérieures ont utilisé SmolLM2-135M-Instruct, avec les dimensions rapportées $d=576$, $m=1536$ et 30 couches. Le modèle doit être relu à chaque exécution : hash des poids, dtype, vocabulaire, config, activation, biais, tie-embeddings et version du runtime sont enregistrés. La présente architecture pilote d'abord une seule couche afin d'isoler l'effet des cordes ; l'extension aux couches suivantes n'est autorisée qu'après validation locale.
+
+\section{Profil de coût dense}
+En comptant une MAC pour chaque multiply-accumulate, les projections SwiGLU dominantes coûtent approximativement $3dm$ MAC par token : deux projections $d\to m$ puis une projection $m\to d$. Pour $d=576,m=1536$, cela représente $2\,654\,208$ MAC par couche et par token, hors non-linéarités, normalisations, trafic mémoire et opérations de contrôle.
+
+% =====================================================================
+\part{Données, découverte et apprentissage des cordes}
+% =====================================================================
+\chapter{Phase A -- collecte des observations}
+\section{Plan d'échantillonnage}
+La collecte en mode professeur enregistre, pour un ensemble de contextes :
+\begin{itemize}
+\item entrée de couche $x$ ;
+\item préactivations gate et up $g,u$ ;
+\item activation SwiGLU $a$ ;
+\item sortie exacte $y=Da+b_d$ ;
+\item contributions $c_j=a_jD_{:,j}$ si nécessaires à l'analyse ;
+\item état du contexte : couche, position, longueur, famille de prompt, type de token et provenance.
+\end{itemize}
+Ces données servent à découvrir les cordes et à entraîner les experts. Leur usage en mode professeur est hors ligne ; aucun runtime accéléré ne peut lire les activations du professeur au moment de l'inférence.
+
+\section{Séparation des partitions}
+Les partitions sont construites par document ou famille de prompts :
+\begin{description}[style=nextline,leftmargin=2.8cm]
+\item[TRAIN] découverte du dictionnaire, entraînement des experts et des routeurs ;
+\item[VALIDATION] choix des hyperparamètres, profondeur d'arbre, seuils et budgets ;
+\item[CALIBRATION] bornes statistiques éventuelles et seuils de confiance ;
+\item[TEST] évaluation finale verrouillée, ouverte après gel des paramètres.
+\end{description}
+Un même document, des paraphrases quasi identiques ou des fenêtres adjacentes ne doivent pas fuir entre les partitions présentées comme indépendantes.
+
+\section{Conservation des identifiants}
+Chaque observation porte les identifiants \texttt{checkpoint\_sha256}, \texttt{layer\_id}, \texttt{prompt\_family\_id}, \texttt{split}, \texttt{seed}, \texttt{dtype}, \texttt{runtime\_version} et \texttt{capture\_protocol}. Ils sont présentés dans les fichiers de métadonnées sous forme de champs distincts et contrôlés. La donnée brute peut être supprimée après extraction si les contraintes de confidentialité l'exigent, mais les métadonnées suffisantes pour reproduire l'expérience restent disponibles.
+
+\chapter{Phase B -- construction du quotient fonctionnel}
+\section{Factorisation de la projection descendante}
+Pour une couche, effectuer hors ligne la SVD compacte :
+\[
+D=U_r\Sigma_rV_r\transpose,\qquad r=\rank(D).
+\]
+Les coordonnées exactes de sortie sont $z=V_r\transpose a$ et $y-b_d=U_r\Sigma_rz$. Les directions dans $\Ker(D)$ sont sans effet sur la sortie locale et ne doivent pas être apprises au même niveau de priorité.
+
+\section{Rotation et objectif de découverte}
+La base exacte $V_r$ peut être tournée par $R\in O(r)$ : $B=V_rR$. L'égalité $DB\alpha=Da$ est conservée lorsque $\alpha=R\transpose V_r\transpose a$. Une rotation peut être choisie en minimisant une combinaison de parcimonie, prédictibilité depuis $x$, stabilité et coût :
+\[
+J(R,\theta)=\lambda_1\E\norm{R\transpose V_r\transpose a}_1
++\lambda_p\E\norm{R\transpose V_r\transpose a-G_\theta(x)}^2
++\lambda_T\E\Omega_T(R\transpose V_r\transpose a)+\lambda_c\E C_\theta(x),
+\quad R\transpose R=I.
+\]
+L'optimisation est hors ligne ; le rang, la rotation et les hyperparamètres sont gelés avant la calibration et le test.
+
+\section{Choix de la base de cordes}
+La base de référence est $B_0=V_r$. On peut apprendre une rotation orthogonale $R\in O(r)$ et définir $B=V_rR$, $G=DB=U_r\Sigma_rR$. Cette rotation ne change pas l'espace représenté ni l'égalité exacte si toutes les coordonnées sont conservées ; elle change la structure statistique des cordes, leur parcimonie et leur prédictibilité.
+
+La rotation est choisie sur TRAIN selon une fonction objective associant :
+\begin{itemize}
+\item parcimonie des coefficients $\alpha=R\transpose V_r\transpose a$ ;
+\item prédictibilité de $\alpha$ à partir de $x$ ;
+\item stabilité des codes dans des contextes voisins ;
+\item coût et conditionnement des blocs ;
+\item cohérence des groupes hiérarchiques.
+\end{itemize}
+Une rotation apprise ne peut pas augmenter le rang observable ; elle peut uniquement réorganiser les coordonnées du quotient pour les rendre plus faciles à prédire.
+
+\section{Découverte de motifs chevauchants}
+Les supports $\supp(B_{:,k})$ peuvent se chevaucher. L'orthogonalité des colonnes évite l'ambiguïté des coefficients dans le mode de référence. Dans un dictionnaire non orthogonal, imposer un code canonique par une optimisation strictement convexe (terme ridge positif) ou par une contrainte de normalisation et de cohérence vérifiée.
+
+\begin{warning}
+Ne pas créer un expert par groupe de neurones arbitraire et additionner leurs sorties si ces groupes réutilisent les mêmes neurones. Une participation multiple exige soit des coordonnées latentes conjointes identifiables, soit une partition de l'unité explicite. Sinon l'architecture double-compte les contributions.
+\end{warning}
+
+\chapter{Phase C -- construction de la hiérarchie}
+\section{Arbre des détails}
+Les coordonnées de la base $B$ sont découpées en blocs :
+\[
+B=[B_0\;B_1\;\cdots\;B_L],\qquad B_i\transpose B_j=0\;(i\ne j).
+\]
+Le bloc $B_0$ constitue la résolution grossière. Les autres blocs sont organisés dans un arbre de détails ; chaque nœud correspond à un ensemble de coordonnées latentes. Le raffinement ajoute uniquement les coefficients de ce bloc. Les blocs sont des sous-espaces de vecteurs d'activation ; ils peuvent avoir des supports neuronaux qui se recouvrent.
+
+\section{Règles de construction}
+Une hiérarchie initiale testable peut être construite par :
+\begin{enumerate}
+\item mesurer les coactivations des coordonnées de cordes sur TRAIN ;
+\item mesurer leur covariance et leur stabilité conditionnelle ;
+\item mesurer la prédictibilité par un estimateur très léger à partir de $x$ ;
+\item mesurer l'importance de sortie à travers $G_n=DB_n$ ;
+\item grouper les coordonnées en branches selon proximité fonctionnelle et complémentarité de sortie ;
+\item créer les enfants par subdivision récursive des blocs dont l'incertitude ou le coût est élevé ;
+\item stocker la filiation, les dimensions, la matrice de base et le coût estimé de chaque nœud.
+\end{enumerate}
+La similarité de cosinus seule ne suffit pas : les cordes peuvent se compenser, être anticorrélées ou avoir des effets de sortie proches malgré des activations différentes.
+
+\section{Critères d'arrêt de construction}
+Arrêter la subdivision d'un nœud si le coût de l'expert supplémentaire excède le coût de calcul qu'il peut raisonnablement économiser, si le nombre d'observations est insuffisant, si la stabilité est faible ou si l'amélioration de l'erreur de sortie sur VALIDATION est négligeable. La profondeur n'est pas un objectif en soi.
+
+\chapter{Phase D -- experts hiérarchiques}
+\section{Entrée des experts}
+L'entrée de chaque expert doit être un vecteur compact construit à partir de $x$ :
+\[
+s(x)=\psi(x),\quad \dim(s)\ll \dim(a)\text{ ou coût }C_\psi\text{ démontré inférieur au dense}.
+\]
+La fonction $\psi$ peut comprendre une projection basse dimension de $x$, des statistiques de contexte et les empreintes DDD peu coûteuses. Elle ne doit pas calculer $W_gx$ et $W_ux$ complets si ces projections sont la dépense que l'on veut éviter.
+
+\section{Experts parent et enfant}
+L'expert racine prédit $\widehat\alpha_0(x)$. Un expert enfant $n$ prédit un bloc de détail $\widehat\delta_n(x)$. Une architecture élémentaire est :
+\[
+E_n(s)=A_n\,\sigma(B_ns+c_n)+d_n,
+\]
+où la dimension cachée de l'expert est petite et déclarée. Des experts plus riches peuvent être utilisés sur les branches difficiles, mais leur coût doit être mesuré. Les experts ne partagent des couches internes que si cette mutualisation réduit le coût réel sans augmenter excessivement les transferts mémoire.
+
+\section{Fonction de perte}
+Une fonction de perte de départ est :
+\begin{align*}
+\Lcal={}&\lambda_y\E\norm{G\widehat\alpha(x)-Da(x)}_2^2
++\lambda_\alpha\E\norm{\widehat\alpha(x)-\alpha^*(x)}_2^2\\
+&+\lambda_T\E\Omega_T(\widehat\alpha(x))
++\lambda_s\E\norm{\ell_{\mathrm{corde}}(x)-\ell_{\mathrm{dense}}(x)}_2^2
++\lambda_c\E C_{\mathrm{act}}(x).
+\end{align*}
+Le terme de logits $\ell$ est évalué en mode teacher-forced. Il ne doit pas être interprété comme une validation libre de génération. Une évaluation autorégressive séparée est obligatoire avant toute revendication de qualité générationnelle.
+
+\section{Entraînement progressif}
+\begin{enumerate}
+\item entraîner le codeur racine et l'expert racine ;
+\item figer la sortie racine et entraîner les premiers experts de détail sur le résidu ;
+\item ouvrir un sous-arbre uniquement si son ajout réduit l'erreur de sortie sur TRAIN et VALIDATION ;
+\item optimiser conjointement les experts d'un sous-arbre sans rompre la somme des détails ;
+\item distiller les experts en un prédicteur partagé si cela réduit le coût ;
+\item geler tous les poids avant CALIBRATION et TEST.
+\end{enumerate}
+
+% =====================================================================
+\part{Routage, certification et exécution}
+% =====================================================================
+\chapter{Phase E -- routage DDD/PCH}
+\section{Empreinte de contexte}
+Le DDD runtime calcule une empreinte compacte $I_\ell(x)$ construite depuis $x$ : statistiques de norme, projection légère, signature de couche, position, indicateurs de contexte et état de résolution. Les résolutions sont emboîtées : l'empreinte fine contient ou raffine l'information de l'empreinte grossière. Les fibres organisent les entrées pour lesquelles les sondes retenues sont identiques ou équivalentes selon une tolérance déclarée.
+
+\section{Routage variationnel}
+Pour chaque famille d'experts $c$, définir un ensemble convexe fermé $\M_c$ dans l'espace de routage et l'énergie :
+\[
+J_c(u;w)=\frac12\norm{u-w}^2+\lambda_{\mathrm{ctx},c}\dist(u,\M_c)^2+\lambda_{\mathrm{ridge},c}\norm{u}^2.
+\]
+Avec $\mu_c=1+2\lambda_{\mathrm{ridge},c}$ et $\widetilde V_c(w)=\inf_uJ_c(u;w)/\mu_c$, le softmin est $p_c\propto e^{-\beta\widetilde V_c(w)}$. C'est le noyau variationnel de référence PCH issu de la source v11.
+
+\section{Utilisation dans le raffinement}
+Le routeur utilise $p_c$, le gain d'erreur prévu, le coût prédit et les contraintes hiérarchiques pour ordonner les branches. Une priorité d'ingénierie possible est :
+\[
+\pi_n=\frac{\widehat{\Delta\eps}_n+\lambda_p p_n}{c_n+\epsilon_c},
+\]
+où $\widehat{\Delta\eps}_n$ est un gain de borne estimé et $c_n$ un coût mesuré. Cette priorité sert à choisir l'ordre, pas à certifier une omission. Le routeur s'arrête uniquement lorsque le vérificateur PCM confirme le budget.
+
+\chapter{Phase F -- bornes et niveaux de garantie}
+\section{Décomposition de sortie}
+Pour les nœuds activés $S$ :
+\[
+\widehat y_S=b_d+G_0\widehat\alpha_0+\sum_{n\in S}G_n\widehat\delta_n.
+\]
+L'erreur comporte : erreur du code racine, erreur prédictive des nœuds ouverts, contributions non calculées des nœuds fermés et résidu hors dictionnaire. Ces termes ne sont additionnables comme bornes que si chacune est effectivement bornée.
+
+\section{Modes de garantie}
+\begin{longtable}{p{0.18\textwidth}p{0.42\textwidth}p{0.30\textwidth}}
+\toprule
+Mode & Mécanisme & Interprétation autorisée\\\midrule
+G0 -- exact & Calcul dense ou calcul exact exhaustif de tous les blocs. & Égalité avec la référence selon le dtype et le noyau spécifiés.\\
+G1 -- déterministe & Intervalles, bornes spectrales, abstract interpretation, propagation d'erreur certifiée. & Garantie sur le domaine et les hypothèses explicitement vérifiés.\\
+G2 -- statistique & Conformal / calibration avec hypothèse d'échangeabilité. & Couverture probabiliste au niveau déclaré, pas certitude par entrée.\\
+G3 -- empirique & Erreur observée sur VALIDATION/TEST. & Description d'échantillon uniquement.\\
+G? -- inconnu & Pas de borne exploitable. & Interdiction d'appeler la sortie « certifiée ».\\
+\bottomrule
+\end{longtable}
+
+\section{Sources possibles de bornes déterministes}
+\begin{enumerate}
+\item borne spectrale de troncature SVD $\sigma_{q+1}(D)\norm{a}$ ;
+\item propagation d'intervalles sur un domaine DDD borné ;
+\item borne Lipschitz certifiée entre l'entrée et l'erreur de l'expert ;
+\item borne par opérateur sur les contributions des blocs non ouverts ;
+\item calcul exact des feuilles restantes, ce qui réduit le résidu mais augmente le coût.
+\end{enumerate}
+Chaque méthode doit préciser comment elle calcule la borne à l'inférence. Si le calcul de la borne reproduit les projections gate/up denses, il n'y a pas d'économie opérationnelle.
+
+\section{Borne globale et arrêt}
+Si $\eps_0$ borne l'erreur racine, $\eps_n^{\mathrm{pred}}$ celle des nœuds ouverts, $\eps_n^{\mathrm{omit}}$ celle des nœuds fermés, et $\eps_L$ le résidu final, alors :
+\[
+\eps_{\mathrm{tot}}\leq\eps_0+\sum_{n\in S}\eps_n^{\mathrm{pred}}+\sum_{n\notin S}\eps_n^{\mathrm{omit}}+\eps_L.
+\]
+La recherche s'arrête si $\eps_{\mathrm{tot}}\leq\eps_{\max}$ et si le coût cumulé est inférieur au coût dense estimé. Sinon, elle ouvre la branche qui maximise le gain certifié par coût, ou se replie sur dense.
+
+\section{Certification de Top-$k$}
+Si une borne aval certifiée transforme l'erreur MLP en borne logit $\norm{\ell-\widehat\ell}_\infty\leq\eps_\ell$, le Top-$k$ ordonné est garanti si la plus petite marge adjacente parmi les rangs 1 à $k$ dépasse $2\eps_\ell$. Si cette marge n'est pas disponible, le système peut garantir une borne d'erreur mais pas la stabilité du classement.
+
+\chapter{Algorithme d'inférence de référence}
+\section{Procédure}
+\begin{lstlisting}[language=Python,caption={Pseudo-code de l'inference DDD-HME}]
+def chord_mlp(x, layer, budget, tolerance, mode):
+    # Baseline contracts / checkpoint fingerprint already checked.
+    sketch = DDD.observe_context(x, layer)       # cheap probes only
+    route = PCH.rank_branches(sketch, layer.tree)
+
+    root = layer.root_expert(sketch)             # coarse chord coefficients
+    y_hat = layer.root_output(root)
+    error = PCM.bound_root(x, sketch, root)       # may be unknown
+    cost = measured_cost(root, sketch, error)
+    opened = set()
+
+    while error.total > tolerance and cost < budget:
+        node = route.next_refinable(opened, error)
+        if node is None:
+            break
+        child = layer.expert(node, sketch)
+        y_hat += layer.output_map(node) @ child
+        opened.add(node)
+        error = PCM.update_bound(node, child, opened, x, sketch)
+        cost += measured_cost(node, child, error)
+
+    if error.is_certified and error.total <= tolerance:
+        return PCM.commit(y_hat, status="CERTIFIED", cost=cost)
+
+    if mode == "approximate" and error.has_statistical_bound:
+        return PCM.commit(y_hat, status="STATISTICAL", cost=cost)
+
+    return PCM.dense_fallback(x, layer, reason="UNRESOLVED")
+\end{lstlisting}
+Ce pseudo-code est une spécification. L'implémentation doit rendre explicites la manière dont \texttt{bound\_root} et \texttt{update\_bound} produisent leurs bornes, et mesurer leur coût. Une variable \texttt{error} initialisée à une valeur empirique ne doit jamais être marquée \texttt{CERTIFIED}.
+
+\section{Politique de fallback}
+Le repli dense est déclenché lorsque : certificat absent ; borne trop large ; budget épuisé ; branche incohérente ; version ou hash de l'index différent du checkpoint ; NaN/Inf ; expert indisponible ; ou coût estimé de la voie corde supérieur au dense. Le résultat porte \texttt{FALLBACK\_DENSE}, avec la raison précise.
+
+\chapter{Interfaces et contrats PCM}
+\section{Types des objets}
+\begin{longtable}{p{0.22\textwidth}p{0.68\textwidth}}
+\toprule
+Type & Champs minimaux\\\midrule
+\texttt{ModelFingerprint} & hash checkpoint, hash couche, dtype, config, tokenizer, runtime.\\
+\texttt{ChordDictionary} & base $B$, signatures $G$, rang, normalisation, hash, version, calibration.\\
+\texttt{ChordNode} & id, parent, enfants, blocs de coefficients, coût, expert, borne statique, garantie.\\
+\texttt{ContextSketch} & empreinte DDD, résolution, position, layer id, domaine certifié.\\
+\texttt{ExpertOutput} & coefficients, contribution, dtype, coût, incertitude, version.\\
+\texttt{ErrorCertificate} & borne, norme, domaine, méthode, hypothèses, statut, hash vérificateur.\\
+\texttt{ExecutionTrace} & branches, scores PCH, coûts, bornes, décisions, fallback, statut final.\\
+\bottomrule
+\end{longtable}
+
+\section{Contrats principaux}
+\begin{contract}[DDD.observe]
+Pré : entrée $x$ finie, dimension conforme, fingerprint de couche valide. Post : sketch déterministe et empreinte calculée avec la version déclarée des sondes. Ressources : $C_{DDD}$ mesuré. Effets : lecture pure et trace.
+\end{contract}
+\begin{contract}[PCH.rank]
+Pré : sketch et arbre versionnés, valeurs réduites calculables. Post : ordre de priorité et éventuellement poids softmin. Le résultat ne porte aucune propriété d'exclusion certifiée. Ressources : $C_{PCH}$.
+\end{contract}
+\begin{contract}[Expert.predict]
+Pré : input dans le domaine déclaré, hash de l'expert valide. Post : coefficients de type et dimension attendus, valeurs finies. Garantie : celle indiquée dans le modèle de l'expert, jamais présumée.
+\end{contract}
+\begin{contract}[PCM.certify]
+Pré : contributions ouvertes/fermées identifiées et méthodes de bornes vérifiées. Post : borne totale avec unité, norme, domaine et niveau de garantie. En cas de données manquantes, retourne \texttt{UNKNOWN}.
+\end{contract}
+\begin{contract}[Reconstruct]
+Pré : base, coefficients et contributions dans les mêmes coordonnées versionnées. Post : sortie de dimension $d$ avec somme additive définie, sans double comptage.
+\end{contract}
+\begin{contract}[FallbackDense]
+Pré : poids de référence valides et entrée conforme. Post : sortie dense de référence et trace de repli. Le coût complet est comptabilisé.
+\end{contract}
+
+\section{Statuts d'exécution}
+Les statuts au minimum sont :
+\begin{itemize}[nosep]
+\item \texttt{COMMITTED\_CERTIFIED} ;
+\item \texttt{COMMITTED\_STATISTICAL} ;
+\item \texttt{COMMITTED\_EMPIRICAL} ;
+\item \texttt{FALLBACK\_DENSE} ;
+\item \texttt{REJECTED\_CONTRACT} ;
+\item \texttt{FAILED\_NUMERICAL} ;
+\item \texttt{INCOMPLETE\_BUDGET}.
+\end{itemize}
+L'interface ne réduit pas ces statuts à un booléen succès/échec.
+
+% =====================================================================
+\part{Coût, tests et déploiement}
+% =====================================================================
+\chapter{Modèle de coût détaillé}
+\section{Coût des experts}
+Pour un expert à une couche cachée de largeur $h_n$, entrée de dimension $q$ et sortie de dimension $k_n$, le coût dense approximatif est
+\[
+C_n\approx qh_n+h_nk_n\quad\text{MAC}.
+\]
+Le calcul de la contribution de sortie depuis $k_n$ coordonnées est $dk_n$ MAC si la matrice $G_n$ n'est pas déjà fusionnée dans un noyau plus efficace. Le routeur, les copies mémoire, le lancement de noyaux, la quantification et la certification sont comptés séparément.
+
+\section{Comparaison au dense}
+La condition de rentabilité est :
+\[
+C_{DDD}+C_{PCH}+C_{root}+C_{children}+C_{reconstruction}+C_{certificate}
+<C_{dense}.
+\]
+Une économie de MAC sans économie de latence ne suffit pas à déclarer une optimisation pratique. Les deux sont rapportées, ainsi que les ressources mémoire et énergie lorsqu'un instrument fiable est disponible.
+
+\section{Seuil d'activation d'une corde}
+Une branche est ouverte si le bénéfice prévu et/ou le besoin de réduction d'erreur justifie son coût. Une politique possible utilise un ratio de gain certifié par coût :
+\[
+\rho_n=\frac{\eps_{\mathrm{before}}-\eps_{\mathrm{after},n}}{C_n}.
+\]
+Seul un gain issu de bornes certifiées peut être appelé \texttt{gain certifié}. Un gain estimé par le prédicteur est étiqueté \texttt{gain prévu}.
+
+\chapter{Protocole expérimental obligatoire}
+\section{Étape 1 : validation sur une couche}
+Choisir une couche représentative et une couche difficile (sélection à partir de TRAIN/VALIDATION uniquement). Vérifier le chargement des poids, les formules SwiGLU, les dimensions, les dtypes et l'identité du MLP dense par rapport au runtime de référence.
+
+\section{Étape 2 : découverte et comparaison des cordes}
+Comparer au minimum :
+\begin{enumerate}
+\item neurones individuels classés par activation/contribution ;
+\item groupes disjoints aléatoires ou K-means (contrôle négatif) ;
+\item PCA des activations ;
+\item sous-espace exact du quotient via SVD de $D$ ;
+\item rotation orthogonale apprise du quotient ;
+\item dictionnaire de cordes contextuelles plat ;
+\item hiérarchie DDD-HME à 3 niveaux ;
+\item MoE plat à nombre de paramètres/coût comparable.
+\end{enumerate}
+
+\section{Étape 3 : contrôles d'experts}
+Comparer expert linéaire, MLP minuscule, prédicteur partagé, expert par niveau et expert par branche. Mesurer l'entrée réellement nécessaire. Un contrôle oracle qui lit $a(x)$ est explicitement noté non déployable.
+
+\section{Étape 4 : calibration et test}
+Calibrer les bornes sur CALIBRATION. Enregistrer le taux de couverture, les violations observées et le domaine d'entrée. Geler tous les paramètres. Mesurer sur TEST indépendant sans retoucher les hyperparamètres.
+
+\section{Étape 5 : propagation au modèle complet}
+Injecter la sortie approximée dans le bloc Transformer et mesurer : sortie locale, état résiduel, sortie de chaque bloc suivant, logits, top-k, KL et générations autoregressives. Les expériences teacher-forced et autoregressives sont séparées. Une fidélité locale ne remplace pas le test complet.
+
+\section{Métriques}
+\begin{longtable}{p{0.22\textwidth}p{0.65\textwidth}}
+\toprule
+Famille & Mesures\\\midrule
+Qualité locale & erreur $L_1/L_2/L_\infty$ de $a$ et $y$, cosinus, erreur relative, résidu.\\
+Qualité finale & erreur logit, KL, TV, accord top-1/top-5/top-40 ordonné, marge top-k, divergence de séquences.\\
+Calcul & MAC par composant, opérations vectorielles, taux de branches ouvertes, taux de fallback, débit.\\
+Temps & warm-up, latence P50/P95, temps/token, batch 1 et batch représentatif, même backend.\\
+Mémoire & index, experts, cache, RSS/VRAM, pics et mémoire persistante.\\
+Énergie & joules/token et puissance si instrumentation validée ; sinon « non mesuré ».\\
+Robustesse & prompts rares, contextes limites, longueur, dtype, NaN/Inf, changement de checkpoint.\\
+\bottomrule
+\end{longtable}
+
+\chapter{Tests logiciels et propriétés mathématiques}
+La suite de test comprend :
+\begin{enumerate}
+\item identité $Da=U\Sigma V\transpose a$ à tolérance numérique ;
+\item orthonormalité des bases et orthogonalité des détails ;
+\item reconstruction exacte lorsque tous les détails sont ouverts ;
+\item absence de double comptage pour les supports chevauchants ;
+\item unique code canonique pour dictionnaire redondant avec ridge positif ;
+\item admissibilité de chaque borne sur des jeux synthétiques exhaustifs ;
+\item robustesse aux égalités de logits et marges nulles ;
+\item tests des niveaux de garantie et des transitions PCM ;
+\item déclenchement correct du fallback en cas d'incertitude ;
+\item comptage MAC incluant le routeur, les experts et le vérificateur ;
+\item séparation train/calibration/test ;
+\item reproduction des rapports à seed et hash fixés.
+\end{enumerate}
+
+\chapter{Plan de livraison logicielle}
+\section{Organisation suggérée}
+\begin{lstlisting}
+eSondeObs_corde/
+  model/                 # checkpoint original, configuration, tokenizer
+  theory/                # sources DDD, PCH, PCM, eLLM conservees
+  src/
+    model_adapter.py     # extraction des poids et formule du MLP
+    quotient.py          # SVD de D, espace observable
+    chord_dictionary.py  # bases, codes, normalisation
+    hierarchy.py         # arbre, details, partitions
+    experts.py           # experts racine et details
+    ddd_observer.py      # empreintes et fibres
+    pch_router.py        # valeurs reduites, ordre de priorite
+    bounds.py            # bornes deterministes/statistiques
+    pcm_runtime.py       # contrats, budgets, statuts et trace
+    chord_inference.py   # moteur hierarchique et fallback
+  training/
+    capture_teacher.py
+    discover_chords.py
+    build_hierarchy.py
+    train_experts.py
+    calibrate_bounds.py
+  evaluation/
+    benchmark_dense.py
+    benchmark_chords.py
+    evaluate_logits.py
+    evaluate_generation.py
+  configs/
+  tests/
+  reports/
+  docs/
+\end{lstlisting}
+
+\section{Artifacts versionnés}
+Pour chaque couche : \texttt{model\_hash}, \texttt{layer\_hash}, \texttt{dictionary\_hash}, \texttt{tree\_hash}, \texttt{expert\_hash}, \texttt{probe\_schema\_hash}, \texttt{calibration\_hash}, version de la formule et dtype. Un changement de poids du Transformer invalide par défaut le dictionnaire, les bases et les bornes ; une migration exige une procédure de revalidation.
+
+\chapter{Déploiement, monitoring et arrêt sécurisé}
+\section{Activation graduelle}
+La voie corde est activée dans cet ordre : mode shadow (elle calcule mais ne remplace pas la sortie dense) ; mode comparaison locale ; mode approximation avec fallback ; mode certifié pour les domaines où les bornes sont valides ; extension à plusieurs couches. Chaque étape requiert un rapport indépendant.
+
+\section{Monitoring}
+Surveiller distribution des empreintes, taux de fibres inconnues, coefficients hors domaine, fréquence de raffinement, borne moyenne/maximale, coût réel, taux de fallback, écart logit lors des comparaisons shadow et dérive de la distribution des contextes. Toute dérive invalide le certificat statistique calibré et peut invalider les bornes locales de domaine.
+
+\section{Critères de désactivation}
+Désactiver la voie corde si : hash mismatch ; borne violée ; NaN/Inf ; domaine inconnu ; dépassement répété du budget ; erreur finale au-dessus du seuil ; taux de fallback au-dessus du plafond ; ou coût mesuré supérieur au dense sur la fenêtre de contrôle.
+
+\chapter{Roadmap d'implémentation}
+\begin{longtable}{p{0.10\textwidth}p{0.42\textwidth}p{0.38\textwidth}}
+\toprule
+Phase & Livrable & Porte de passage\\\midrule
+0 & Adaptateur dense de référence pour une couche. & Égalité du MLP local avec le modèle de référence.\\
+1 & Quotient SVD et cordes orthogonales. & Identité mathématique et tests de reconstruction.\\
+2 & Dictionnaire/rotation et hiérarchie à trois niveaux. & Pas de double comptage ; codes stables.\\
+3 & Experts racine et enfants. & Erreur locale et coût prédicteur complets.\\
+4 & Routage PCH + contrats PCM. & Routes traçables ; aucune suppression sur score seul.\\
+5 & Vérificateur déterministe et fallback. & Bornes testées ; taux d'incertitude reporté.\\
+6 & Test end-to-end sur une couche. & Logits et génération mesurés.\\
+7 & Extension à plusieurs couches. & Budget d'erreur propagée et coût global maîtrisés.\\
+8 & Benchmark accélérateur cible. & Latence réelle et énergie, si mesurée, meilleures que dense.\\
+\bottomrule
+\end{longtable}
+
+\chapter{Décision d'architecture et risques ouverts}
+\section{Architecture recommandée pour le premier prototype}
+Le premier prototype doit utiliser : (i) la base exacte du quotient $V_r$ ; (ii) une rotation orthogonale apprise seulement si elle améliore la prédictibilité ; (iii) trois niveaux de détails ; (iv) un expert racine partagé et des experts de détail très petits ; (v) PCH variationnel comme ordonnancement ; (vi) PCM pour les statuts et contrats ; (vii) la voie dense comme référence et fallback. Le prototype doit d'abord démontrer qu'il ne lit pas les activations denses avant de revendiquer une économie.
+
+\section{Risques scientifiques}
+\begin{enumerate}
+\item Le quotient de sortie peut avoir un rang trop élevé pour une représentation compacte utile.
+\item La base de cordes peut être prédictive en calibration mais instable hors distribution.
+\item Les experts peuvent coûter davantage que les projections supprimées.
+\item Les bornes déterministes peuvent être trop pessimistes pour déclencher un raffinement sélectif.
+\item Les erreurs faibles localement peuvent être amplifiées par le reste du Transformer.
+\item L'arbre peut favoriser artificiellement TRAIN et ne pas généraliser.
+\item Les supports chevauchants et les coefficients redondants peuvent rendre les contributions mal identifiées si les contraintes sont insuffisantes.
+\end{enumerate}
+
+\section{Verdict attendu d'un essai}
+L'essai doit pouvoir conclure honnêtement à l'un des statuts :
+\begin{description}[style=nextline,leftmargin=2.7cm]
+\item[Succès certifié] coût total plus faible, sortie dans le contrat, certification déterministe valide ;
+\item[Succès statistique] coût plus faible et fidélité conforme au niveau de couverture annoncé, sans garantie individuelle ;
+\item[Prototype utile] meilleure organisation/diagnostic, mais pas encore plus rapide ;
+\item[Échec informatif] aucune économie nette ou qualité insuffisante ;
+\item[Non concluant] données ou budget insuffisants.
+\end{description}
+Aucun statut ne doit être reclassé selon le résultat souhaité.
+
+\appendix
+\chapter{Configuration initiale indicative}
+\begin{lstlisting}
+model:
+  name: SmolLM2-135M-Instruct
+  target: mlp_layer_0
+  activation: swiglu
+  dtype_reference: bf16
+
+chords:
+  quotient: compact_svd_down_projection
+  rotation: orthogonal_optional
+  levels: 3
+  root_rank: 16
+  detail_ranks: [16, 32]
+  overlap_mode: orthogonal_basis_with_overlapping_neuron_support
+
+experts:
+  input: current_layer_hidden_state
+  forbid_dense_activation_input: true
+  root_hidden_width: 32
+  detail_hidden_width: 16
+
+routing:
+  method: pch_variational
+  softmin_beta: validation_selected
+  route_score_is_certificate: false
+
+certification:
+  mode: deterministic_or_fallback
+  maximum_output_error: validation_selected
+  propagate_to_logits: required_for_topk_claim
+
+runtime:
+  fallback: dense_mlp
+  count_fallback_as_optimization: false
+  record_all_costs: true
+\end{lstlisting}
+Les rangs et largeurs de cette configuration sont des points de départ illustratifs, pas des valeurs optimales ou validées. Ils doivent être choisis sur TRAIN/VALIDATION et jamais sélectionnés en regardant le TEST.
+
+\chapter{Formules de contrôle rapide}
+\begin{align*}
+C_{\mathrm{dense}}&\simeq3dm,\\
+C_{\mathrm{chord}}&=C_{\mathrm{sketch}}+C_{\mathrm{router}}+C_{\mathrm{experts}}+C_{\mathrm{reconstruct}}+C_{\mathrm{verify}},\\
+\eps_{\mathrm{total}}&\leq\eps_{\mathrm{root}}+\sum_{n\in S}\eps_{n,\mathrm{pred}}+\sum_{n\notin S}\eps_{n,\mathrm{omit}}+\eps_{\mathrm{tail}},\\
+\text{rentable}&\Longrightarrow C_{\mathrm{chord}}<C_{\mathrm{dense}},\\
+\text{Top-}k\text{ stable}&\Longleftarrow\gamma_k>2\eps_{\mathrm{logit}}.
+\end{align*}
+
+\chapter{Sources et correspondances}
+\begin{enumerate}
+\item DDD : \texttt{DDD\_Base\_theorie\_des\_empreintes\_complete\_order\_5.tex} ; notions utilisées : fonctionnel d'observation, familles de sondes, échelles, empreintes, indiscernabilité, fibres, quotient, raffinement, fermeture et factorisation.
+\item PCH : \texttt{PCH\_route\_variationnelle\_final\_v11.tex} ; notions utilisées : énergie contextuelle, forte convexité, minimiseur unique, normalisation, valeur réduite, enveloppe de Moreau, softmin entropique et pré-routage.
+\item PCM : \texttt{PCM\_compositionnelle\_NG\_0.tex} ; notions utilisées : maillage de composants, ports typés, pré/postconditions, effets, capacités, coûts, budgets, transitions et traces.
+\item eLLM : \texttt{source\_th\_emp\_llm\_v02.tex} et \texttt{formalise\_model\_eLLM\_v1.tex} ; correspondance entre observation, représentation et prédiction, sans prétendre que l'architecture proposée est déjà implémentée.
+\item Expériences : \texttt{SondeOps\_LLM\_Research\_3\_0/docs/RESEARCH3\_RESULTS\_FR.md}, rapports MLP et multivues ; limites empiriques : les sélecteurs d'activations avaient des économies MAC partielles mais modifiaient les logits finaux et étaient plus lents.
+\item Audit et provenance : \url{SondeOps_LLM_Research_3_0/source_reference/AUDIT_SOURCES_FR.md}, \url{SondeOps_LLM_Research_3_0/source_reference/PCH_VARIATIONNEL_FR.md} et \url{SondeOps_LLM_Research_3_0/source_reference/ARCHITECTURE_SONDEOPS_FR.md} ; rôle réel des implémentations historiques et limites de portée.
+\end{enumerate}
+
+\backmatter
+\end{document}
