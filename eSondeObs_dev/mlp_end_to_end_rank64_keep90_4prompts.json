@@ -1,0 +1,1258 @@
+{
+  "study": "SondeOps LLM Research 3.0 — end-to-end approximate contextual MLP selection",
+  "model": "SmolLM2-135M-Instruct supplied original BF16 checkpoint",
+  "checkpoint_sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+  "device": "CPU",
+  "torch_version": "2.10.0+cpu",
+  "calibration_prompts": [
+    "The capital of France is",
+    "A transformer language model predicts the next token by",
+    "Explain why the sky appears blue in simple terms:",
+    "Write a Python function that computes the factorial of an integer:",
+    "Once upon a time, a small robot learned to",
+    "The quick brown fox jumps over the lazy dog.",
+    "In machine learning, gradient descent is",
+    "What are the main differences between TCP and UDP?"
+  ],
+  "heldout_prompts": [
+    "Climate change affects coastal cities through",
+    "To debug a Python program, first inspect",
+    "The history of ancient Rome includes",
+    "A healthy ecosystem depends on interactions between"
+  ],
+  "calibration_capture_ms": 1650.3752999997232,
+  "protocol": "Teacher-forced fixed-input comparison: dense and predictor-selected runtimes receive exactly the same token IDs for each held-out prompt. This is not free-running autoregressive generation. Predictors are trained only on the first eight calibration prompts; the selector is applied in all 30 MLP blocks; final vocabulary logits are compared at every supplied input position.",
+  "method": "For each layer, prompt-grouped ridge regression predicts a low-rank SwiGLU activation code. Top channels by abs(predicted activation)*down-column norm are chosen; original gate/up/down weights are evaluated exactly only on those channels.",
+  "certificate": "NONE. This is an approximate learned selector; no deterministic bound on omitted MLP output or final Transformer logits is claimed.",
+  "mac_accounting": {
+    "dense_mlp_per_token_layer": 2654208,
+    "attention_projection_per_token_layer": 884736,
+    "lm_head_per_token": 28311552,
+    "total_projection_macs_per_token": 134479872,
+    "full_projection_reduction_includes_predictor_and_exact_selected_gate_up_down": true
+  },
+  "heldout_metadata": [
+    {
+      "prompt": "Climate change affects coastal cities through",
+      "tokens": 7
+    },
+    {
+      "prompt": "To debug a Python program, first inspect",
+      "tokens": 9
+    },
+    {
+      "prompt": "The history of ancient Rome includes",
+      "tokens": 7
+    },
+    {
+      "prompt": "A healthy ecosystem depends on interactions between",
+      "tokens": 8
+    }
+  ],
+  "capture_memory_peak_rss_kib": 730108,
+  "results": [
+    {
+      "rank": 64,
+      "keep_fraction": 0.9,
+      "predictor_training_ms": 734.5447269999568,
+      "predictor_artifact": "artifacts/mlp_predictor_rank64.npz",
+      "predictor_artifact_bytes": 31412855,
+      "predictor_grouped_validation": [
+        {
+          "layer": 0,
+          "rank": 64,
+          "alpha": 0.1,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.02236706713947114
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.022347654878983686
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.02225507195930217
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.022134888577921334
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.022397160075949437
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.025522219683512797
+            }
+          ]
+        },
+        {
+          "layer": 1,
+          "rank": 64,
+          "alpha": 1.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.008950003607931757
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.008947250840601887
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.008920687881144142
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.008725177493752257
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.008347681493910656
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.01262166505506956
+            }
+          ]
+        },
+        {
+          "layer": 2,
+          "rank": 64,
+          "alpha": 1.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.05604380564208902
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.05587430082692216
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.05433713223932175
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.0465001841711128
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.041031600251092704
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.05295398223183154
+            }
+          ]
+        },
+        {
+          "layer": 3,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.011582055579838709
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.011578431107541485
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.01156367895404902
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.011490012114356322
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.011162793857556095
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.010918500376570665
+            }
+          ]
+        },
+        {
+          "layer": 4,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.011905597130462249
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.011902538144377221
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.011889026815132257
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.011817955990696528
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.011486685911667396
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.011222176381407484
+            }
+          ]
+        },
+        {
+          "layer": 5,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.020888414582392826
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.02088906988678066
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.020892719112250432
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.020836280050754764
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.02049277257731163
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.02023814493144429
+            }
+          ]
+        },
+        {
+          "layer": 6,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.019368101286944887
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.01936639476188997
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.019357171050524896
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.019276231995275152
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.018794582872185578
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.018247646747235193
+            }
+          ]
+        },
+        {
+          "layer": 7,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.0201876955918741
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.020181853575066355
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.02015696842405732
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.02005569371185891
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.019566451624827102
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.019261625455665902
+            }
+          ]
+        },
+        {
+          "layer": 8,
+          "rank": 64,
+          "alpha": 1.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.031059427853918426
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.030937292767208958
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.030496231848430595
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.029842061276088756
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.028619011811362206
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.0326501884184864
+            }
+          ]
+        },
+        {
+          "layer": 9,
+          "rank": 64,
+          "alpha": 1.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.06633354494036216
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.06624647654104973
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.0657800193373318
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.06320801663545783
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.052754174946686425
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.09393294045709313
+            }
+          ]
+        },
+        {
+          "layer": 10,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.03100379772520099
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.030999325227837042
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.030956163746865318
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.030638615295475572
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.029876781546992626
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.029568087450215927
+            }
+          ]
+        },
+        {
+          "layer": 11,
+          "rank": 64,
+          "alpha": 0.0001,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 4.897865265446229
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 4.898101504297732
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 4.900449574519704
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 4.922533789635731
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 5.056920115685955
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 7.059143003551845
+            }
+          ]
+        },
+        {
+          "layer": 12,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.02691005546236934
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.026908416361211992
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.026892168472074846
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.02674270887211948
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.025921694977840304
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.025153957466395167
+            }
+          ]
+        },
+        {
+          "layer": 13,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.0238718997280945
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.023870610984967715
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.02385782586039907
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.023739380175819343
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.023070569472631725
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.02264038260585253
+            }
+          ]
+        },
+        {
+          "layer": 14,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.024039138205175167
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.024037740921444502
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.024023885857729254
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.023896076283087073
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.023188558592369145
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.022893546835328245
+            }
+          ]
+        },
+        {
+          "layer": 15,
+          "rank": 64,
+          "alpha": 1.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.02971214213259607
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.02971047282837509
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.02969395162664369
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.029544259825922556
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.028821365080161507
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.029089853354715027
+            }
+          ]
+        },
+        {
+          "layer": 16,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.02814743796396118
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.028145450612705274
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.028125788071102786
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.027948093553744963
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.02708389270401631
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.026946876911668752
+            }
+          ]
+        },
+        {
+          "layer": 17,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.02837325806444312
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.028370655453670596
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.028344919802841557
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.028113371232717416
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.026988574057414883
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.026430319663108614
+            }
+          ]
+        },
+        {
+          "layer": 18,
+          "rank": 64,
+          "alpha": 1.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.05171964939805346
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.0517171449305509
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.051692415112917264
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.05147312890300445
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.05056839944772643
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.051638886296019565
+            }
+          ]
+        },
+        {
+          "layer": 19,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.062235870045264374
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.06223204795691049
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.06219420813335657
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.06184947520793266
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.0599746608878861
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.05825495176736988
+            }
+          ]
+        },
+        {
+          "layer": 20,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.11338222064395867
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.11337675933698411
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.11332261023451569
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.11282322951743425
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.1100357131008985
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.10863403971878159
+            }
+          ]
+        },
+        {
+          "layer": 21,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.09493543716987243
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.09492997689942231
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.09487578180192831
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.09437143186753519
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.09142275340067002
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.08840056938785128
+            }
+          ]
+        },
+        {
+          "layer": 22,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.14789704476758128
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.14788954005804653
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.14781497712820973
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.14711437018368978
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.14274314220315387
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.13676268938049738
+            }
+          ]
+        },
+        {
+          "layer": 23,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.2062302767105965
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.20622401370121748
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.20616173755621126
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.20557218868502128
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.2017259339942523
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.19618061363711245
+            }
+          ]
+        },
+        {
+          "layer": 24,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.22208928650187762
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.2220801009941506
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.22198878815201736
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.2211263154061601
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.21555875022618
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.20737711585091417
+            }
+          ]
+        },
+        {
+          "layer": 25,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.18940825571996575
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.1893965888295318
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.1892807000247552
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.18819404672084217
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.18146782245986454
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.17169705229785642
+            }
+          ]
+        },
+        {
+          "layer": 26,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.26604132259611174
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.2660309717264553
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.26592805557306515
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.2649543359417201
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.2586140854265615
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.24958701642445966
+            }
+          ]
+        },
+        {
+          "layer": 27,
+          "rank": 64,
+          "alpha": 10.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 0.41893619004969596
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 0.4189210928327156
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 0.41877110070555645
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 0.4173624178310851
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 0.408705379483274
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 0.4043842908062298
+            }
+          ]
+        },
+        {
+          "layer": 28,
+          "rank": 64,
+          "alpha": 1.0,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 2.971338088529229
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 2.971197725613802
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 2.9698051715995883
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 2.956922577208048
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 2.895013154181414
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 3.2894807033057116
+            }
+          ]
+        },
+        {
+          "layer": 29,
+          "rank": 64,
+          "alpha": 0.1,
+          "calibration_train_rows": 63,
+          "calibration_validation_rows": 19,
+          "validation_scores": [
+            {
+              "alpha": 0.0001,
+              "validation_mse": 2.480037486324471
+            },
+            {
+              "alpha": 0.001,
+              "validation_mse": 2.4800289522334262
+            },
+            {
+              "alpha": 0.01,
+              "validation_mse": 2.479946500995494
+            },
+            {
+              "alpha": 0.1,
+              "validation_mse": 2.479383309358481
+            },
+            {
+              "alpha": 1.0,
+              "validation_mse": 2.486736845198254
+            },
+            {
+              "alpha": 10.0,
+              "validation_mse": 2.634916558970807
+            }
+          ]
+        }
+      ],
+      "dense_forward_ms": {
+        "median": 62.51268500000151,
+        "p95": 73.7512502500067
+      },
+      "approximate_forward_ms": {
+        "median": 1030.1880379997783,
+        "p95": 1109.3742124002802
+      },
+      "full_projection_mac_reduction_fraction": 0.02882572642543857,
+      "logit_quality": {
+        "relative_logit_l2": {
+          "mean_prompt_weighted": 0.13556186278020183,
+          "max_prompt": 0.22177055478096008
+        },
+        "logit_rms_error": {
+          "mean_prompt_weighted": 1.470441695182554,
+          "max_prompt": 2.1953563690185547
+        },
+        "max_abs_logit_error": {
+          "mean_prompt_weighted": 6.831786124936996,
+          "max_prompt": 10.34375
+        },
+        "kl_reference_to_approx_mean": {
+          "mean_prompt_weighted": 0.1616025127230152,
+          "max_prompt": 0.19712206721305847
+        },
+        "kl_reference_to_approx_p95": {
+          "mean_prompt_weighted": 0.4243347764976563,
+          "max_prompt": 0.5686920285224915
+        },
+        "topk_agreement_aggregation": "prompt position fractions weighted by the number of positions in each prompt",
+        "ordered_topk_exact_position_fraction": {
+          "1": 0.8709677477036754,
+          "5": 0.12903226118895314,
+          "40": 0.0
+        },
+        "topk_set_exact_position_fraction": {
+          "1": 0.8709677477036754,
+          "5": 0.29032258497130486,
+          "40": 0.0
+        }
+      },
+      "prompt_results": [
+        {
+          "prompt": "Climate change affects coastal cities through",
+          "input_tokens": 7,
+          "dense_forward_ms": 67.68265400023665,
+          "approximate_forward_ms": 984.5001969997611,
+          "mlp_mac_reduction_fraction": 0.04868344907407407,
+          "full_projection_mac_reduction_fraction": 0.02882572642543857,
+          "selector_delta": {
+            "calls": 30,
+            "token_layer_rows": 210,
+            "total_selected_neurons": 290430,
+            "predictor_macs": 28385280,
+            "selected_exact_macs": 501863040,
+            "online_total_macs": 530248320,
+            "dense_macs": 557383680,
+            "mean_keep_fraction": 0.900390625,
+            "mac_reduction_fraction": 0.04868344907407407
+          },
+          "logit_metrics": {
+            "relative_logit_l2": 0.11305098980665207,
+            "logit_rms_error": 1.4337882995605469,
+            "max_abs_logit_error": 4.746124267578125,
+            "kl_reference_to_approx_mean": 0.1371847540140152,
+            "kl_reference_to_approx_p95": 0.23963139951229095,
+            "ordered_topk_exact_position_fraction": {
+              "1": 1.0,
+              "5": 0.1428571492433548,
+              "40": 0.0
+            },
+            "topk_set_exact_position_fraction": {
+              "1": 1.0,
+              "5": 0.2857142984867096,
+              "40": 0.0
+            },
+            "argmax_exact_position_fraction": 1.0
+          }
+        },
+        {
+          "prompt": "To debug a Python program, first inspect",
+          "input_tokens": 9,
+          "dense_forward_ms": 74.82217899996613,
+          "approximate_forward_ms": 1115.2856830003657,
+          "mlp_mac_reduction_fraction": 0.04868344907407407,
+          "full_projection_mac_reduction_fraction": 0.02882572642543857,
+          "selector_delta": {
+            "calls": 30,
+            "token_layer_rows": 270,
+            "total_selected_neurons": 373410,
+            "predictor_macs": 36495360,
+            "selected_exact_macs": 645252480,
+            "online_total_macs": 681747840,
+            "dense_macs": 716636160,
+            "mean_keep_fraction": 0.900390625,
+            "mac_reduction_fraction": 0.04868344907407407
+          },
+          "logit_metrics": {
+            "relative_logit_l2": 0.22177055478096008,
+            "logit_rms_error": 2.1953563690185547,
+            "max_abs_logit_error": 10.34375,
+            "kl_reference_to_approx_mean": 0.19712206721305847,
+            "kl_reference_to_approx_p95": 0.49286073446273804,
+            "ordered_topk_exact_position_fraction": {
+              "1": 0.6666666865348816,
+              "5": 0.1111111119389534,
+              "40": 0.0
+            },
+            "topk_set_exact_position_fraction": {
+              "1": 0.6666666865348816,
+              "5": 0.2222222238779068,
+              "40": 0.0
+            },
+            "argmax_exact_position_fraction": 0.6666666865348816
+          }
+        },
+        {
+          "prompt": "The history of ancient Rome includes",
+          "input_tokens": 7,
+          "dense_forward_ms": 57.34271599976637,
+          "approximate_forward_ms": 869.3310130001919,
+          "mlp_mac_reduction_fraction": 0.04868344907407407,
+          "full_projection_mac_reduction_fraction": 0.02882572642543857,
+          "selector_delta": {
+            "calls": 30,
+            "token_layer_rows": 210,
+            "total_selected_neurons": 290430,
+            "predictor_macs": 28385280,
+            "selected_exact_macs": 501863040,
+            "online_total_macs": 530248320,
+            "dense_macs": 557383680,
+            "mean_keep_fraction": 0.900390625,
+            "mac_reduction_fraction": 0.04868344907407407
+          },
+          "logit_metrics": {
+            "relative_logit_l2": 0.11276992410421371,
+            "logit_rms_error": 1.1939949989318848,
+            "max_abs_logit_error": 5.15625,
+            "kl_reference_to_approx_mean": 0.11437059193849564,
+            "kl_reference_to_approx_p95": 0.3559536337852478,
+            "ordered_topk_exact_position_fraction": {
+              "1": 1.0,
+              "5": 0.1428571492433548,
+              "40": 0.0
+            },
+            "topk_set_exact_position_fraction": {
+              "1": 1.0,
+              "5": 0.4285714328289032,
+              "40": 0.0
+            },
+            "argmax_exact_position_fraction": 1.0
+          }
+        },
+        {
+          "prompt": "A healthy ecosystem depends on interactions between",
+          "input_tokens": 8,
+          "dense_forward_ms": 56.161878000239085,
+          "approximate_forward_ms": 1075.8758789997955,
+          "mlp_mac_reduction_fraction": 0.04868344907407407,
+          "full_projection_mac_reduction_fraction": 0.02882572642543857,
+          "selector_delta": {
+            "calls": 30,
+            "token_layer_rows": 240,
+            "total_selected_neurons": 331920,
+            "predictor_macs": 32440320,
+            "selected_exact_macs": 573557760,
+            "online_total_macs": 605998080,
+            "dense_macs": 637009920,
+            "mean_keep_fraction": 0.900390625,
+            "mac_reduction_fraction": 0.04868344907407407
+          },
+          "logit_metrics": {
+            "relative_logit_l2": 0.0782170444726944,
+            "logit_rms_error": 0.9288752675056458,
+            "max_abs_logit_error": 6.171875,
+            "kl_reference_to_approx_mean": 0.18433648347854614,
+            "kl_reference_to_approx_p95": 0.5686920285224915,
+            "ordered_topk_exact_position_fraction": {
+              "1": 0.875,
+              "5": 0.125,
+              "40": 0.0
+            },
+            "topk_set_exact_position_fraction": {
+              "1": 0.875,
+              "5": 0.25,
+              "40": 0.0
+            },
+            "argmax_exact_position_fraction": 0.875
+          }
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "4 held-out prompts with short contexts; not a broad generalization benchmark.",
+    "Teacher-forced fixed-input comparison; altered tokens in free-running generation may amplify divergence.",
+    "One timing observation per prompt; reported quantiles are descriptive and not a steady-state latency benchmark.",
+    "MAC reductions are analytical projection counts, not measured hardware instructions or energy.",
+    "Custom PyTorch CPU runtime; not cross-validated against Transformers in this environment.",
+    "Selector uses dense predictor projections and top-k; real latency may be worse despite MAC reductions.",
+    "No certificate for local MLP output or final logits."
+  ],
+  "complete": true,
+  "wall_ms": 7838.074076999874,
+  "latency_method": "One timed forward per held-out prompt; reported median/P95 are quantiles across prompts (n=4), without repeated warm-up/steady-state trials."
+}

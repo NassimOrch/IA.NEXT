@@ -1,0 +1,45 @@
+{
+  "schema": "smollm2-cluster-scale-sweep-1.0",
+  "prompt": "The capital of France is",
+  "top_k": 40,
+  "exact_dense_kth_logit": 10.0,
+  "hidden_size": 576,
+  "vocabulary_size": 49152,
+  "bound": "coordinate-wise upper bound in original 576-D embedding space plus 2%+1e-3 margin",
+  "results": [
+    {
+      "clusters": 256,
+      "projected_partition_dim": 12,
+      "lloyd_iterations": 12,
+      "index_build_seconds": 8.2902,
+      "cluster_size_min": 101,
+      "cluster_size_median": 193.5,
+      "cluster_size_max": 277,
+      "clusters_with_upper_bound_at_or_above_kth": 256,
+      "alive_fraction": 1.0
+    },
+    {
+      "clusters": 512,
+      "projected_partition_dim": 12,
+      "lloyd_iterations": 8,
+      "index_build_seconds": 9.0,
+      "cluster_size_median": 97.0,
+      "clusters_with_upper_bound_at_or_above_kth": 512,
+      "alive_fraction": 1.0,
+      "max_upper_bound": 161.68,
+      "min_upper_bound": 110.05
+    },
+    {
+      "clusters": 1024,
+      "projected_partition_dim": 12,
+      "lloyd_iterations": 4,
+      "index_build_seconds": 12.91,
+      "cluster_size_median": 49.0,
+      "clusters_with_upper_bound_at_or_above_kth": 1019,
+      "alive_fraction": 0.9951171875,
+      "max_upper_bound": 154.77,
+      "min_upper_bound": -10.47
+    }
+  ],
+  "conclusion": "Increasing the partition from 256 to 1024 clusters still leaves at least 99.5% of regions unprunable for this hidden state and top-40 threshold. This is not sufficient to reduce exact head work by 50%."
+}

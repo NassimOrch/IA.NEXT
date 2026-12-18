@@ -1,0 +1,177 @@
+{
+  "model": "SondeOps_model_0 hybrid 0.3.0",
+  "protocol": {
+    "split": "VALIDATION monitor",
+    "documents": 8,
+    "examples": 1800,
+    "stride": 5,
+    "seed": 20261226,
+    "limit": 1800,
+    "checkpoint_selection_overlap": "the monitor documents were used for selecting the historical 0.22 checkpoint; this is not a sealed independent test",
+    "sealed_next_012_used": false
+  },
+  "configuration": {
+    "rank": 1,
+    "candidate_count": 128,
+    "growth_batch_clusters": 32,
+    "cluster_count": 512,
+    "vocab_size": 4096,
+    "model_dim": 64,
+    "proposal_heads": 6
+  },
+  "standard_head_reference": {
+    "examples": 1800,
+    "nll": 5.531949510276515,
+    "perplexity": 252.63594762858705,
+    "top1": 0.07388888888888889,
+    "top5": 0.24388888888888888,
+    "brier": 0.9623435535130759,
+    "ece10": 0.021118730108566842
+  },
+  "approximate_ddd_pch_proposer": {
+    "examples": 1800,
+    "nll": 6.879915684697608,
+    "perplexity": 972.5443559633818,
+    "top1": 0.01611111111111111,
+    "top5": 0.05444444444444444,
+    "brier": 0.9969285496084883,
+    "ece10": 0.020924414508899473
+  },
+  "candidate_recall_before_certification": {
+    "recall_at_1": 0.9127777777777778,
+    "recall_at_5": 0.43,
+    "recall_at_40": 0.0038888888888888888
+  },
+  "candidate_recall_sweep_pch": {
+    "128": {
+      "recall_at_1": 0.9127777777777778,
+      "recall_at_5": 0.43,
+      "recall_at_40": 0.0038888888888888888
+    },
+    "256": {
+      "recall_at_1": 0.9761111111111112,
+      "recall_at_5": 0.8972222222222223,
+      "recall_at_40": 0.10277777777777777
+    },
+    "384": {
+      "recall_at_1": 0.9938888888888889,
+      "recall_at_5": 0.9505555555555556,
+      "recall_at_40": 0.25666666666666665
+    },
+    "480": {
+      "recall_at_1": 0.9994444444444445,
+      "recall_at_5": 0.9688888888888889,
+      "recall_at_40": 0.32944444444444443
+    },
+    "640": {
+      "recall_at_1": 1.0,
+      "recall_at_5": 0.9872222222222222,
+      "recall_at_40": 0.5611111111111111
+    },
+    "896": {
+      "recall_at_1": 1.0,
+      "recall_at_5": 0.9988888888888889,
+      "recall_at_40": 0.9344444444444444
+    },
+    "1280": {
+      "recall_at_1": 1.0,
+      "recall_at_5": 0.9988888888888889,
+      "recall_at_40": 0.9933333333333333
+    },
+    "2048": {
+      "recall_at_1": 1.0,
+      "recall_at_5": 1.0,
+      "recall_at_40": 1.0
+    }
+  },
+  "candidate_recall_sweep_approx_base": {
+    "128": {
+      "recall_at_1": 0.9072222222222223,
+      "recall_at_5": 0.4255555555555556,
+      "recall_at_40": 0.006666666666666667
+    },
+    "256": {
+      "recall_at_1": 0.9783333333333334,
+      "recall_at_5": 0.9044444444444445,
+      "recall_at_40": 0.09555555555555556
+    },
+    "384": {
+      "recall_at_1": 0.9955555555555555,
+      "recall_at_5": 0.9566666666666667,
+      "recall_at_40": 0.2594444444444444
+    },
+    "480": {
+      "recall_at_1": 1.0,
+      "recall_at_5": 0.9711111111111111,
+      "recall_at_40": 0.3338888888888889
+    },
+    "640": {
+      "recall_at_1": 1.0,
+      "recall_at_5": 0.9894444444444445,
+      "recall_at_40": 0.5638888888888889
+    },
+    "896": {
+      "recall_at_1": 1.0,
+      "recall_at_5": 0.9988888888888889,
+      "recall_at_40": 0.9366666666666666
+    },
+    "1280": {
+      "recall_at_1": 1.0,
+      "recall_at_5": 0.9988888888888889,
+      "recall_at_40": 0.9927777777777778
+    },
+    "2048": {
+      "recall_at_1": 1.0,
+      "recall_at_5": 0.9988888888888889,
+      "recall_at_40": 0.9955555555555555
+    }
+  },
+  "certified_standard_topk_agreement": {
+    "agreement_at_1": 1.0,
+    "agreement_at_5": 1.0,
+    "agreement_at_40": 1.0
+  },
+  "certification": {
+    "certificates": 1800,
+    "certified_rate": 1.0,
+    "full_fallback_count": 0,
+    "full_fallback_rate": 0.0,
+    "mean_candidates_exactly_rescored": 1025.0105555555556,
+    "p50_candidates": 932.0,
+    "p95_candidates": 1484.05,
+    "mean_clusters_expanded": 167.64444444444445,
+    "selected_view_counts": {
+      "lexical": 0,
+      "semantic": 1050,
+      "morphology": 546,
+      "structure": 18,
+      "rhythm": 0
+    }
+  },
+  "head_compute_proxy": {
+    "unit": "multiply-accumulate operations (MACs), output-head only; not end-to-end FLOPs",
+    "standard_head_macs": 262144,
+    "mean_low_rank_proposer_macs": 24960.0,
+    "cluster_upper_bound_macs": 32768,
+    "mean_standard_rescore_macs": 65600.67555555556,
+    "mean_hybrid_head_macs_including_cluster_bounds": 123328.67555555556,
+    "estimated_head_macs_saved_pct": 52.95384385850694,
+    "max_exact_candidates_for_50pct_saving": 1146,
+    "note": "Inclut les MACs des projections rang-faible (6 vues), des bornes cluster (K x d) et de la rescoring standard exacte. N'inclut pas le backbone partagé, les opérations NumPy/PCH non exprimées en MACs, l'indexation mémoire ni les coûts Python/PCM; la latence totale est mesurée séparément."
+  },
+  "runtime_environment": {
+    "torch": "2.10.0+cpu",
+    "device": "cpu",
+    "threads": 2
+  },
+  "latency_microbenchmark": {
+    "definition": "per-context CPU latency; token IDs prepared, DDD observation and complete model/head work included; warm-up discarded",
+    "contexts": 64,
+    "repeats_per_context": 3,
+    "standard_base_head_ms_median": 1.7532765000396466,
+    "standard_base_head_ms_p95": 2.0258501999364853,
+    "hybrid_end_to_end_ms_median": 5.04387649993987,
+    "hybrid_end_to_end_ms_p95": 6.259950850096629,
+    "median_latency_change_pct": 187.6828897111102
+  }
+}

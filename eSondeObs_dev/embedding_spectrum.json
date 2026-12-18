@@ -1,0 +1,24 @@
+{
+  "schema": "smollm2-embedding-spectrum-1.0",
+  "matrix": "model.embed_tokens.weight",
+  "shape": [49152, 576],
+  "analysis": "FP32 Gram matrix W^T W followed by symmetric eigendecomposition; captured energy is sum of top-r eigenvalues divided by total sum.",
+  "captured_frobenius_energy_percent": {
+    "4": 53.094,
+    "8": 54.462,
+    "16": 56.025,
+    "32": 58.369,
+    "64": 62.410,
+    "96": 66.066,
+    "128": 69.462,
+    "192": 75.672,
+    "256": 81.240,
+    "288": 83.817,
+    "320": 86.258,
+    "384": 90.747,
+    "448": 94.706,
+    "512": 98.012,
+    "544": 99.270
+  },
+  "interpretation": "The output embedding matrix is not strongly low-rank at small ranks. A rank-4 approximation captures only about 53.1% of Frobenius energy; rank 288 is required to exceed 83.8%. This diagnostic alone does not determine top-k ranking accuracy, but it helps explain why a very-low-rank proposer may be weak for this checkpoint."
+}

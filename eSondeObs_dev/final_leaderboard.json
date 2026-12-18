@@ -1,0 +1,159 @@
+{
+  "study": "SondeOps LLM Research 2.0",
+  "date": "2026-12-17",
+  "model": "SmolLM2-135M-Instruct",
+  "checkpoint_sha256": "5af571cbf074e6d21a03528d2330792e532ca608f24ac70a143f6b369968ab8c",
+  "dense_head_macs_per_token": 28311552,
+  "certification_reference": "FP64 dot products over loaded BF16 hidden states and embedding weights; exact ordered top-1/5/40 required.",
+  "output_search": [
+    {
+      "method": "DAS Q32/E16",
+      "positions": 71,
+      "candidate_fraction": 0.862709296141432,
+      "head_mac_reduction": -0.03085722298938036,
+      "ordered_top1_5_40_agreement": 1.0,
+      "certified_fraction": 1.0,
+      "median_search_ms": 201.91672500004643,
+      "index_bytes": 79865856,
+      "build_ms": 1319.5050180002
+    },
+    {
+      "method": "DAS Q64/E16",
+      "positions": 71,
+      "candidate_fraction": 0.8332599765258216,
+      "head_mac_reduction": -0.05481997914281938,
+      "ordered_top1_5_40_agreement": 1.0,
+      "certified_fraction": 1.0,
+      "median_search_ms": 207.44369100020776,
+      "index_bytes": 130852864,
+      "build_ms": 1875.2861419998226
+    },
+    {
+      "method": "Adaptive MIPS query-PCA rank64",
+      "positions": 8,
+      "candidate_fraction": 0.8753763834635416,
+      "head_mac_reduction": 0.022783844559281022,
+      "ordered_top1_5_40_agreement": 1.0,
+      "certified_fraction": 1.0,
+      "median_search_ms": 83.64295349997519,
+      "index_bytes": 25854464,
+      "build_ms": 135.44385400018655,
+      "status": "small screen only"
+    },
+    {
+      "method": "Joint covariance alpha0.5",
+      "positions": 24,
+      "candidate_fraction": 0.9885101318359375,
+      "head_mac_reduction": -0.22093890331409594,
+      "ordered_top1_5_40_agreement": 1.0,
+      "certified_fraction": 1.0,
+      "median_search_ms": 144.83279100022628,
+      "index_bytes": 53319680,
+      "build_ms": 1455.9250469997096
+    },
+    {
+      "method": "Joint covariance alpha1",
+      "positions": 24,
+      "candidate_fraction": 0.8866390652126735,
+      "head_mac_reduction": -0.1169036818139348,
+      "ordered_top1_5_40_agreement": 1.0,
+      "certified_fraction": 1.0,
+      "median_search_ms": 143.99014350010475,
+      "index_bytes": 53319680,
+      "build_ms": 1216.9687820000945
+    },
+    {
+      "method": "DDD discrete fibres d4 scale0.5",
+      "positions": 8,
+      "candidate_fraction": 0.9637502034505208,
+      "head_mac_reduction": -0.06268819173177076,
+      "top40_containment_fraction": 1.0,
+      "status": "candidate screen only"
+    },
+    {
+      "method": "Kmeans subspace partition best candidate",
+      "positions": 8,
+      "candidate_fraction": 1.0,
+      "head_mac_reduction": -0.005208333333333259,
+      "top40_containment_fraction": 1.0,
+      "status": "candidate screen only",
+      "space": "embed_pca16",
+      "clusters": 256,
+      "bound": "aabb"
+    }
+  ],
+  "transformer_projection_cost": {
+    "mlp_per_token_all_layers": 79626240,
+    "attention_linear_per_token_all_layers": 26542080,
+    "lm_head_per_token": 28311552
+  },
+  "transformer_projection_shares": {
+    "mlp": 0.5921052631578947,
+    "attention_linear": 0.19736842105263158,
+    "lm_head": 0.21052631578947367
+  },
+  "mlp_proxy": {
+    "fraction_neurons_kept_for_90pct_contribution_bound": 0.507621044051627,
+    "fraction_neurons_kept_for_99pct_contribution_bound": 0.8120172817795813,
+    "fraction_neurons_kept_for_99_9pct_contribution_bound": 0.9327516921885728,
+    "oracle_only": true
+  },
+  "kv_cache_bf16_bytes_per_token": 23040,
+  "tests": {
+    "passed": 14,
+    "failed": 0,
+    "suite": "unittest discover -s tests -v"
+  },
+  "final_objective_50pct_head_macs_reduction_demonstrated": false,
+  "final_objective_50pct_end_to_end_compute_reduction_demonstrated": false,
+  "cautions": [
+    "The best DAS dual-view configuration has negative head-MAC reduction: it costs more than dense.",
+    "The adaptive MIPS positive MAC result uses only 8 positions and is unconfirmed.",
+    "Joint covariance screen uses 24 positions. Full 71-position joint sweep did not complete.",
+    "MLP sparsity metrics are oracle diagnostics over fully computed activations, not implemented pruning.",
+    "Attention profile only covers prompt lengths 6-14.",
+    "No energy meter, GPU, Windows physical-device or Transformers parity test.",
+    "MLP oracle ablation evaluates layer-local output error only after all gate/up activations are computed; no saved projection MACs or propagated-logit certificate.",
+    "The MLP weight/input-norm bound had zero violations in 480 token-layer positions but remains too loose to prune aggressively.",
+    "Attention probability concentration was measured only on 6-14 token prompts; no long-context pruning claim is made."
+  ],
+  "mlp_oracle_ablation": {
+    "status": "local oracle diagnostic only; full gate/up activations computed before selection",
+    "heldout_prompts": 2,
+    "tokens": 16,
+    "layers": 30,
+    "token_layer_positions": 480,
+    "mean_relative_local_output_error": {
+      "keep_50pct": 0.09186500828444456,
+      "keep_80pct": 0.015971971680561983,
+      "keep_90pct": 0.004682763567886846,
+      "keep_99pct": 9.873708655313472e-05
+    },
+    "end_to_end_logits_certified": false,
+    "gate_up_compute_saved": false
+  },
+  "mlp_norm_bound": {
+    "status": "admissible but too loose; no deployable pruning result",
+    "token_layer_positions": 480,
+    "bound_violations": 0,
+    "mean_keep_fraction": {
+      "omitted_budget_10pct": 0.852365451388889,
+      "omitted_budget_1pct": 0.9798611111111111,
+      "omitted_budget_0_1pct": 0.9977647569444446
+    },
+    "mean_actual_local_relative_error": {
+      "omitted_budget_10pct": 0.49682423005005893,
+      "omitted_budget_1pct": 0.2663091841399426,
+      "omitted_budget_0_1pct": 0.1006899866691658
+    }
+  },
+  "attention_profile": {
+    "status": "diagnostic only; no pruning; prompts 6-14 tokens",
+    "top_probability_mass_mean": {
+      "top1": 0.7466,
+      "top2": 0.8766,
+      "top4": 0.9626,
+      "top8": 0.9963
+    }
+  }
+}
