@@ -93,6 +93,24 @@ eSonde is a family of experimental models built around explicit probe-based comp
 
 Each version has its own implementation, documentation, tests, and limitations; consult its version-specific README and release for details and complete deliverables. Passing software tests does not by itself establish general language quality, superiority to neural models, or broad generalization.
 
+#### `eSondeObs_dev/` — SondeOps research, reports, and audit artifacts
+
+`eSondeObs_dev/` is a development and research documentation bundle, not a single integrated model. It brings together SondeOps formalizations, bilingual reports, machine-readable experiment results, dataset audits, checksums, and archive-assembly utilities. The reports cover distinct experiments and protocols; their results should not be combined as if they came from one benchmark.
+
+The Research 3 experiments use SmolLM2-135M-Instruct to study certified top-k search in the output head and context-dependent selection of SwiGLU/MLP neurons. In the reported independent multi-view evaluation, hidden-state search preserves the ordered top-40 and saves an estimated 7.52% of output-head MACs, but is about 3.9× slower than dense multiplication on the measured CPU. The tested MLP selector is approximate: its errors propagate through the Transformer, the final ordered top-40 does not match in the reported configurations, and measured latency is 7–17× higher. These results do not establish an end-to-end compute or speed improvement.
+
+The directory also documents the separate SondeOps_model_0 0.3.0 hybrid CPU evaluation. It reports exact top-k agreement with the standard output head on 1,800 positions and an estimated 52.95% reduction in output-head MACs, but the hybrid is about 2.88× slower in the measured CPU benchmark. Those positions come from eight monitor documents previously used in checkpoint selection, so this is a development evaluation, not an independent sealed test. The MAC figures concern the output head, not total model computation.
+
+See the [Research 3 results (EN)](eSondeObs_dev/RESEARCH3_RESULTS_EN.md), [Research 3 results (FR)](eSondeObs_dev/RESEARCH3_RESULTS_FR.md), [report index](eSondeObs_dev/REPORT_INDEX_FR_EN.md), and [dataset audit](eSondeObs_dev/DATASET_AUDIT_FR_EN.md).
+
+#### `eSondeOps_corde_v/` — hierarchical “neural chords” prototype
+
+`eSondeOps_corde_v/` documents eSondeObs-Corde, an experimental approximation of the SwiGLU MLP at layer 15 only of a frozen SmolLM2-135M-Instruct model. A “chord” is a collective latent direction or coordinate block defined by what is observable through the MLP output projection; it is not a semantic or biological unit. DDD constructs observations and signatures, PCH ranks details using an empirical context-dependent policy, and PCM handles contracts, traces, integrity checks, and fallback. PCH routing is not an error certificate.
+
+The prototype is at the empirical G3 level: it has no deterministic bound for omitted details and does not automatically decide between approximation and exact fallback using such a bound. On the reported test set—130 token positions from six held-out prompt families—routing four details gives 94.83% top-1 agreement and 92.76% top-5 overlap, with 7.70% relative final-logit error. It reduces estimated MACs by 98.97% in the targeted MLP, but that is about 3.30% when amortized across the model’s 30 MLPs under the stated equal-cost assumption. The measured full-forward pass is about 1.06× slower than the dense baseline. These small, prompt-based results demonstrate a feasibility study, not a validated model-wide speedup or general quality improvement.
+
+The directory contains the bilingual project README, formal documents, PDFs, and checksums; the prototype archive is distributed separately in split release assets. See the [project README and results](eSondeOps_corde_v/README.md), [operational formalization](eSondeOps_corde_v/eSondeObs_corde_v_operationnelle_0.pdf), and [complete formalization](eSondeOps_corde_v/eSondeObs_corde_v_complet_0.pdf).
+
 ### `models_order/` — adaptive search, ORDER, and proof
 
 ORDER develops a long-running search process with problem decomposition, focused attention, iterative learning, candidate generation, and a proof kernel. The documented architecture can use specialized teacher components during preparation and then operate from acquired local artifacts. It distinguishes documentary information from formal certificates.
